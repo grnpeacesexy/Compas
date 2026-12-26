@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101a19" />
+  <title>Компас</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --old-brass: #89774e;
+      --brass-edge: #b6a176;
+      --dial-ink: #26302b;
+      --paper: #b9b49a;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+
+    body {
+      min-height: 100svh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      padding: max(18px, env(safe-area-inset-top)) 14px max(20px, env(safe-area-inset-bottom));
+      background:
+        radial-gradient(ellipse at 48% 42%, rgba(70, 91, 77, .23), transparent 49%),
+        radial-gradient(ellipse at 50% 115%, rgba(0, 0, 0, .8), transparent 58%),
+        linear-gradient(145deg, #1a2825, #0b1413 65%, #111c1a);
+      color: #c6b995;
+      font-family: Georgia, 'Times New Roman', serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .app {
+      width: min(100%, 430px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      text-align: center;
+    }
+
+    /* Octagonal, darkened case. The layered gradients imitate worn enamel and oxidised metal. */
+    .compass-shell {
+      position: relative;
+      width: min(88vw, 374px);
+      aspect-ratio: 1;
+      isolation: isolate;
+      clip-path: polygon(18% 0%, 82% 0%, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0% 82%, 0% 18%);
+      background:
+        radial-gradient(ellipse at 22% 17%, rgba(174, 177, 148, .28), transparent 19%),
+        radial-gradient(ellipse at 84% 78%, rgba(4, 10, 10, .72), transparent 30%),
+        linear-gradient(132deg, #65716a 0%, #233a38 15%, #182927 34%, #0d1717 57%, #354440 79%, #172321 100%);
+      filter: drop-shadow(0 22px 24px rgba(0,0,0,.62)) drop-shadow(0 5px 5px rgba(0,0,0,.5));
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform .16s ease, filter .16s ease;
+    }
+
+    .compass-shell:active {
+      transform: scale(.992);
+      filter: brightness(1.07) drop-shadow(0 18px 22px rgba(0,0,0,.62));
+    }
+
+    .compass-shell:focus-visible {
+      outline: 2px solid rgba(185, 164, 112, .85);
+      outline-offset: 7px;
+    }
+
+    .compass-shell::before {
+      content: '';
+      position: absolute;
+      inset: 5px;
+      z-index: 1;
+      pointer-events: none;
+      clip-path: inherit;
+      border: 2px solid rgba(164, 164, 137, .55);
+      background:
+        linear-gradient(45deg, transparent 49.2%, rgba(0,0,0,.2) 49.8%, transparent 50.5%),
+        linear-gradient(135deg, transparent 49.2%, rgba(214,205,166,.08) 49.8%, transparent 50.5%);
+      opacity: .8;
+    }
+
+    .case-face {
+      position: absolute;
+      inset: 12px;
+      clip-path: polygon(18% 0%, 82% 0%, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0% 82%, 0% 18%);
+      background:
+        radial-gradient(circle at 17% 15%, rgba(195, 190, 151, .2), transparent 9%),
+        radial-gradient(circle at 78% 84%, rgba(0,0,0,.48), transparent 24%),
+        linear-gradient(145deg, #364b46 0%, #1d302e 29%, #152321 63%, #293b36 100%);
+      box-shadow: inset 0 0 18px rgba(0,0,0,.88), inset 0 1px 5px rgba(198,190,151,.15);
+    }
+
+    .case-face::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: .53;
+      background:
+        radial-gradient(ellipse at 9% 34%, rgba(174,166,126,.23) 0 1px, transparent 2px),
+        radial-gradient(ellipse at 91% 47%, rgba(7,12,11,.75) 0 2px, transparent 4px),
+        radial-gradient(ellipse at 48% 3%, rgba(8,12,11,.55) 0 1px, transparent 3px),
+        radial-gradient(ellipse at 72% 96%, rgba(181,166,119,.18) 0 1px, transparent 3px),
+        repeating-linear-gradient(117deg, transparent 0 17px, rgba(0,0,0,.045) 18px, transparent 20px);
+      pointer-events: none;
+    }
+
+    .case-ornaments {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      width: 100%; height: 100%;
+      pointer-events: none;
+    }
+
+    .bezel {
+      position: absolute;
+      z-index: 3;
+      width: 82%;
+      aspect-ratio: 1;
+      left: 9%; top: 9%;
+      padding: 8px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, #9b895d 0 65%, #4f4b39 67%, #c0ad7a 70%, #474638 73%, #89774f 77%, #29322c 100%);
+      box-shadow:
+        0 5px 12px rgba(0,0,0,.78),
+        inset 0 2px 3px rgba(222,207,160,.45),
+        inset 0 -5px 8px rgba(0,0,0,.7);
+    }
+
+    .bezel::before {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border-radius: 50%;
+      border: 1px solid rgba(220,205,157,.35);
+      box-shadow: 0 0 0 2px rgba(32,38,31,.65), 0 0 0 4px rgba(150,133,91,.38);
+      pointer-events: none;
+    }
+
+    .glass {
+      position: relative;
+      width: 100%; height: 100%;
+      overflow: hidden;
+      border-radius: 50%;
+      border: 2px solid #55513e;
+      background:
+        radial-gradient(circle at 35% 25%, rgba(238,232,203,.34), transparent 36%),
+        radial-gradient(circle at 51% 52%, #c5bea1 0%, #aaa68b 67%, #79775f 100%);
+      box-shadow: inset 0 0 15px rgba(35,38,29,.68), inset 0 0 2px 2px rgba(228,215,171,.32);
+    }
+
+    .glass::before {
+      content: '';
+      position: absolute;
+      z-index: 3;
+      inset: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: .34;
+      background:
+        radial-gradient(ellipse at 12% 18%, rgba(68,58,39,.32) 0 1px, transparent 3px),
+        radial-gradient(ellipse at 82% 27%, rgba(55,49,34,.3) 0 1px, transparent 3px),
+        radial-gradient(ellipse at 75% 88%, rgba(48,43,30,.3) 0 2px, transparent 4px),
+        radial-gradient(ellipse at 22% 78%, rgba(239,227,188,.3) 0 1px, transparent 3px),
+        linear-gradient(118deg, transparent 0 34%, rgba(244,235,203,.10) 35%, transparent 36% 100%);
+    }
+
+    .glass::after {
+      content: '';
+      position: absolute;
+      z-index: 5;
+      inset: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      background: linear-gradient(145deg, rgba(255,255,255,.13), transparent 28%, transparent 72%, rgba(23,25,19,.17));
+      box-shadow: inset 0 0 12px rgba(42,40,28,.32);
+    }
+
+    svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    #needle { z-index: 4; transform-origin: 50% 50%; will-change: transform; }
+    #needle-jitter {
+      transform-box: view-box;
+      transform-origin: 160px 160px;
+      animation: idle-tremble 3.7s infinite;
+      will-change: transform;
+    }
+    #needle.searching #needle-jitter { animation: search-tremble .12s infinite alternate; }
+    @keyframes idle-tremble {
+      0%, 91%, 100% { transform: rotate(0deg) translate(0, 0); }
+      92% { transform: rotate(-.22deg) translate(.25px, -.2px); }
+      94% { transform: rotate(.18deg) translate(-.18px, .15px); }
+      96% { transform: rotate(-.12deg) translate(.12px, .1px); }
+      98% { transform: rotate(.08deg) translate(-.1px, -.08px); }
+    }
+    @keyframes search-tremble {
+      from { transform: rotate(-.62deg) translate(-.7px, .45px); }
+      to { transform: rotate(.62deg) translate(.7px, -.45px); }
+    }
+
+    .pivot {
+      position: absolute;
+      z-index: 6;
+      left: 50%; top: 50%;
+      width: 23px; height: 23px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 34% 27%, #d7c89e 0 10%, #a28d5e 27%, #4b4937 57%, #1d2521 76%, #a38e5e 82%, #4a4532 100%);
+      border: 1px solid rgba(43,43,32,.9);
+      box-shadow: 0 1px 4px rgba(0,0,0,.8), inset 0 1px 1px rgba(235,220,174,.36);
+    }
+
+    .status {
+      min-height: 17px;
+      margin: 0;
+      color: #9c9276;
+      font-size: 13px;
+      letter-spacing: .035em;
+      text-shadow: 0 1px 3px #000;
+    }
+
+    @media (max-height: 650px) {
+      .app { gap: 13px; }
+      .compass-shell { width: min(72vw, 300px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="compass-shell" id="compass" role="button" tabindex="0" aria-label="Нажми на компас, чтобы он нашёл направление" aria-keyshortcuts="Enter Space">
+      <div class="case-face"></div>
+      <svg class="case-ornaments" viewBox="0 0 400 400" aria-hidden="true">
+        <path d="M72 7H328L393 72V328L328 393H72L7 328V72Z" fill="none" stroke="#9b9c7d" stroke-opacity=".55" stroke-width="3"/>
+        <path d="M83 16H317L384 83V317L317 384H83L16 317V83Z" fill="none" stroke="#101a18" stroke-opacity=".8" stroke-width="4"/>
+        <path d="M72 12L125 12L12 125L12 72Z M328 12L275 12L388 125L388 72Z M388 328L388 275L275 388L328 388Z M12 328L12 275L125 388L72 388Z" fill="#b2ad89" opacity=".55"/>
+        <path d="M72 12L125 12L12 125L12 72Z M328 12L275 12L388 125L388 72Z M388 328L388 275L275 388L328 388Z M12 328L12 275L125 388L72 388Z" fill="none" stroke="#24322d" stroke-width="4" opacity=".9"/>
+        <path d="M33 95L45 80M350 41L366 58M358 345L373 329M42 350L57 365" stroke="#d0c39a" stroke-opacity=".28" stroke-width="2"/>
+        <path d="M21 194L27 180M371 212L379 226M200 20L211 26M183 376L198 382" stroke="#090f0e" stroke-opacity=".75" stroke-width="3"/>
+      </svg>
+      <div class="bezel">
+        <div class="glass">
+          <svg id="rose" viewBox="0 0 320 320" aria-hidden="true"></svg>
+          <svg id="needle" viewBox="0 0 320 320" aria-hidden="true">
+            <defs>
+              <linearGradient id="redNeedle" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#8d332b" />
+                <stop offset=".48" stop-color="#ad4c3b" />
+                <stop offset="1" stop-color="#49241f" />
+              </linearGradient>
+              <linearGradient id="ironNeedle" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#303a31" />
+                <stop offset=".48" stop-color="#c0b38b" />
+                <stop offset="1" stop-color="#343a30" />
+              </linearGradient>
+            </defs>
+            <g id="needle-jitter">
+              <path d="M160 35L169 149L160 139L151 149Z" fill="url(#redNeedle)" stroke="#46372b" stroke-width="1.7" />
+              <path d="M160 285L169 171L160 181L151 171Z" fill="url(#ironNeedle)" stroke="#514b39" stroke-width="1.5" />
+              <path d="M160 35L160 285" stroke="#292d25" stroke-opacity=".6" stroke-width="1" />
+              <path d="M156 48L160 39L164 48" fill="none" stroke="#d0b98b" stroke-opacity=".5" stroke-width="1" />
+            </g>
+          </svg>
+          <div class="pivot"></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="status" id="status" aria-live="polite">Задумай желание и коснись компаса.</p>
+  </main>
+
+  <script>
+    (() => {
+      const rose = document.getElementById('rose');
+      const needle = document.getElementById('needle');
+      const compass = document.getElementById('compass');
+      const status = document.getElementById('status');
+      const NS = 'http://www.w3.org/2000/svg';
+      const cx = 160, cy = 160;
+      let heading = 0;
+      let measuredHeading = null;
+      let targetBearing = null;
+      let seeking = false;
+      let sensorActive = false;
+      let sensorRequested = false;
+      let animationFrame = 0;
+      let searchStartedAt = 0;
+      let searchStartOffset = 0;
+      let lastBaseAngle = 0;
+      const searchDuration = 3400;
+      const fullTurns = 7;
+
+      function svgEl(name, attrs, parent) {
+        const el = document.createElementNS(NS, name);
+        Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value));
+        parent.appendChild(el);
+        return el;
+      }
+
+      function buildRose() {
+        // Aged dial rings, slightly irregular in tone rather than clean modern lines.
+        svgEl('circle', { cx, cy, r: 148, fill: 'none', stroke: '#4c4a38', 'stroke-width': 2.2, opacity: .8 }, rose);
+        svgEl('circle', { cx, cy, r: 143, fill: 'none', stroke: '#e0d4ad', 'stroke-width': .8, opacity: .5 }, rose);
+        svgEl('circle', { cx, cy, r: 128, fill: 'none', stroke: '#625b43', 'stroke-width': 1.2, opacity: .8 }, rose);
+        svgEl('circle', { cx, cy, r: 91, fill: 'none', stroke: '#71694e', 'stroke-width': .8, opacity: .56 }, rose);
+
+        for (let deg = 0; deg < 360; deg += 3) {
+          const major = deg % 30 === 0;
+          const medium = deg % 15 === 0;
+          const a = (deg - 90) * Math.PI / 180;
+          const inner = major ? 119 : medium ? 124 : 132;
+          svgEl('line', {
+            x1: cx + Math.cos(a) * inner,
+            y1: cy + Math.sin(a) * inner,
+            x2: cx + Math.cos(a) * 140,
+            y2: cy + Math.sin(a) * 140,
+            stroke: major ? '#353b30' : '#5e5c46',
+            'stroke-width': major ? 1.8 : medium ? 1.05 : .55,
+            opacity: major ? .93 : medium ? .75 : .54
+          }, rose);
+        }
+
+        // The film-style dial has no N/E/S/W labels or modern degree numerals.
+        // Small irregular engraved marks keep the scale decorative and unlabeled.
+        for (let deg = 0; deg < 360; deg += 12) {
+          const a = (deg - 90) * Math.PI / 180;
+          const r = 109 + ((deg / 12) % 3) * 1.8;
+          const x = cx + Math.cos(a) * r;
+          const y = cy + Math.sin(a) * r;
+          const len = deg % 36 === 0 ? 4.5 : 2.4;
+          svgEl('line', {
+            x1: x - Math.cos(a) * len / 2,
+            y1: y - Math.sin(a) * len / 2,
+            x2: x + Math.cos(a) * len / 2,
+            y2: y + Math.sin(a) * len / 2,
+            stroke: '#4c4c3b', 'stroke-width': deg % 36 === 0 ? 1.05 : .65,
+            opacity: .62
+          }, rose);
+        }
+
+        // Engraved compass star, with an old muted red quarter like the film prop.
+        const points = [
+          '160,61 168,145 160,137 152,145',
+          '259,160 175,168 183,160 175,152',
+          '160,259 152,175 160,183 168,175',
+          '61,160 145,152 137,160 145,168',
+          '229,91 171,151 174,139',
+          '229,229 169,171 181,174',
+          '91,229 151,169 139,181',
+          '91,91 151,149 139,146'
+        ];
+        points.forEach((value, i) => svgEl('polygon', {
+          points: value,
+          fill: i === 7 ? '#82463b' : (i % 2 ? '#6d684e' : '#323a31'),
+          stroke: '#494938',
+          'stroke-width': .9,
+          opacity: i === 7 ? .78 : .72
+        }, rose));
+
+        svgEl('circle', { cx, cy, r: 24, fill: '#9a8b61', opacity: .7, stroke: '#55513b', 'stroke-width': 1.4 }, rose);
+        svgEl('circle', { cx, cy, r: 18, fill: 'none', stroke: '#d2c49a', 'stroke-width': .8, opacity: .6 }, rose);
+        svgEl('path', { d: 'M160 137L165 155L183 160L165 165L160 183L155 165L137 160L155 155Z', fill: '#464737', opacity: .8 }, rose);
+
+        // Irregular age spots and hairline scratches on the paper dial.
+        const stains = [
+          [54,78,3],[76,43,1.8],[263,57,2.4],[282,112,1.6],[274,248,3.2],
+          [231,286,1.5],[84,267,2.8],[43,207,1.7],[112,291,1.2],[207,35,1.5]
+        ];
+        stains.forEach(([x,y,r]) => svgEl('circle', { cx:x, cy:y, r, fill:'#554b35', opacity:.19 }, rose));
+        svgEl('path', { d:'M45 115l7 -5 M263 205l5 8 M104 35l4 4 M239 276l7 -3 M35 187l5 -2', stroke:'#514a37', 'stroke-width':.8, opacity:.25, fill:'none' }, rose);
+      }
+
+      function normalize(degrees) { return ((degrees % 360) + 360) % 360; }
+      function angleDelta(from, to) { return ((to - from + 540) % 360) - 180; }
+      function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+      function render(now) {
+        if (measuredHeading !== null) {
+          // Smooth the magnetometer readings without losing the continuous direction.
+          const delta = angleDelta(heading, measuredHeading);
+          heading = normalize(heading + delta * 0.19);
+        }
+
+        if (targetBearing !== null) {
+          let offset = 0;
+          if (seeking) {
+            const progress = Math.min(1, (now - searchStartedAt) / searchDuration);
+            offset = searchStartOffset * (1 - easeOutCubic(progress));
+            if (progress >= 1) finishSearch();
+          }
+          lastBaseAngle = targetBearing - heading + offset;
+          needle.style.transform = `rotate(${lastBaseAngle}deg)`;
+        }
+        animationFrame = window.requestAnimationFrame(render);
+      }
+
+      function randomBearing() {
+        const value = new Uint32Array(1);
+        crypto.getRandomValues(value);
+        return Math.floor((value[0] / 4294967296) * 360);
+      }
+
+      function handleOrientation(event) {
+        let nextHeading = null;
+        if (typeof event.webkitCompassHeading === 'number') {
+          nextHeading = event.webkitCompassHeading;
+        } else if (typeof event.alpha === 'number' && (event.absolute === true || event.type === 'deviceorientationabsolute')) {
+          const screenAngle = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : 0;
+          nextHeading = 360 - event.alpha + screenAngle;
+        }
+        if (nextHeading !== null && Number.isFinite(nextHeading)) {
+          const normalizedHeading = normalize(nextHeading);
+          if (measuredHeading === null) heading = normalizedHeading;
+          measuredHeading = normalizedHeading;
+          sensorActive = true;
+          if (!seeking && targetBearing !== null) status.textContent = 'Стрелка держит выбранное направление.';
+        }
+      }
+
+      async function enableOrientation() {
+        if (sensorRequested) return sensorActive;
+        sensorRequested = true;
+        if (!('DeviceOrientationEvent' in window)) return false;
+        try {
+          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const permission = await DeviceOrientationEvent.requestPermission();
+            if (permission !== 'granted') return false;
+          }
+          window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+          window.addEventListener('deviceorientation', handleOrientation, true);
+          window.addEventListener('orientationchange', () => {
+            // A fresh deviceorientation reading will update the heading after screen rotation.
+          }, { passive: true });
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function finishSearch() {
+        seeking = false;
+        needle.classList.remove('searching');
+        lastBaseAngle = targetBearing - heading;
+        needle.style.transform = `rotate(${lastBaseAngle}deg)`;
+        status.textContent = sensorActive
+          ? 'Стрелка держит выбранное направление.'
+          : 'Направление найдено. Датчик компаса недоступен.';
+        compass.setAttribute('aria-busy', 'false');
+      }
+
+      async function seek() {
+        if (seeking) return;
+        compass.setAttribute('aria-busy', 'true');
+        status.textContent = 'Стрелка ищет направление...';
+        await enableOrientation();
+
+        // Pick a fictional bearing, then keep it fixed in the world while the device turns.
+        targetBearing = randomBearing();
+        const destinationAngle = targetBearing - heading;
+        const initialDelta = angleDelta(lastBaseAngle, destinationAngle);
+        searchStartOffset = initialDelta + fullTurns * 360;
+        searchStartedAt = performance.now();
+        seeking = true;
+        needle.classList.add('searching');
+      }
+
+      buildRose();
+      animationFrame = window.requestAnimationFrame(render);
+      compass.addEventListener('click', seek);
+      compass.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          seek();
+        }
+      });
+      if (window.Telegram && window.Telegram.WebApp) {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+      }
+      window.addEventListener('pagehide', () => {
+        if (animationFrame) window.cancelAnimationFrame(animationFrame);
+      }, { once: true });
+    })();
+  </script>
+</body>
+</html>
